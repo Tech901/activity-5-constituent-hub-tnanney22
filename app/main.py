@@ -115,17 +115,18 @@ def _keyword_intent_fallback(text: str) -> dict:
     lower = text.lower()
 
     report_keywords = [
-        "report", "broken", "break", "pothole", "trash", "graffiti",
-        "noise", "dumped", "leak", "flood", "damaged", "water",
-        "sewer", "fire", "emergency", "crack", "collapse",
+    "report", "broken", "pothole", "trash", "graffiti",
+    "noise", "water", "sewer", "leak", "flood",
+    "damage", "damaged", "issue", "problem", "streetlight"
     ]
     status_keywords = [
-        "status", "update", "case", "follow", "submitted",
-        "tracking", "assigned", "scheduled", "reference",
+    "status", "update", "case", "ticket", "reference",
+    "progress", "check", "follow up", "tracking"
     ]
     question_keywords = [
-        "where", "how", "information", "schedule", "what",
-        "hours", "fee", "apply", "sign up", "find",
+    "where", "how", "what", "when", "why",
+    "information", "schedule", "hours", "cost",
+    "fee", "apply", "can i", "do i"
     ]
 
     report_score = sum(1 for kw in report_keywords if kw in lower)
@@ -149,7 +150,7 @@ def _keyword_intent_fallback(text: str) -> dict:
     top_intent = max(scores, key=scores.get)
     return {
         "top_intent": top_intent,
-        "confidence": round(scores[top_intent] / total, 2),
+        "confidence": min(1.0, round(scores[top_intent] / max(total, 1), 2)),
         "entities": [],
     }
 
@@ -181,6 +182,7 @@ def detect_and_redact_pii(text: str) -> dict:
     client = _get_language_client()
     response = client.recognize_pii_entities([text])
     result = response[0]
+    redacted_text = result.redacted_text if result.redacted_text else text
 
     entities = [
         {
@@ -193,7 +195,7 @@ def detect_and_redact_pii(text: str) -> dict:
 
     return {
         "original_text": text,
-        "redacted_text": result.redacted_text,
+        "redacted_text": redacted_text,
         "entities": entities,
     }
 
@@ -249,13 +251,13 @@ def detect_and_translate(text: str) -> dict:
     response = client.detect_language([text])
     result = response[0]
 
-    detected_language = result.primary_language.iso6391_name
+    detected_language = result.primary_language.iso6391_name.lower()
     confidence = round(result.primary_language.confidence_score, 2)
 
     if detected_language != "en":
         translator = _get_translator_client()
         translation_response = translator.translate(
-            body=[text],
+            body=[text.strip()],
             to_language=["en"],
         )
         translated_text = translation_response[0].translations[0].text
