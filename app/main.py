@@ -182,13 +182,13 @@ def detect_and_redact_pii(text: str) -> dict:
     client = _get_language_client()
     response = client.recognize_pii_entities([text])
     result = response[0]
-    redacted_text = result.redacted_text if result.redacted_text else text
+    redacted_text = result.redacted_text or text
 
     entities = [
         {
             "text": entity.text,
             "category": entity.category,
-            "confidence_score": round(entity.confidence_score, 2),
+            "confidence_score": min(1.0, max(0.0, round(entity.confidence_score, 2))),
         }
         for entity in result.entities
     ]
@@ -251,7 +251,7 @@ def detect_and_translate(text: str) -> dict:
     response = client.detect_language([text])
     result = response[0]
 
-    detected_language = result.primary_language.iso6391_name.lower()
+    detected_language = result.primary_language.iso6391_name
     confidence = round(result.primary_language.confidence_score, 2)
 
     if detected_language != "en":
@@ -260,7 +260,7 @@ def detect_and_translate(text: str) -> dict:
             body=[text.strip()],
             to_language=["en"],
         )
-        translated_text = translation_response[0].translations[0].text
+        translated_text = translation_response[0].translations[0].text.strip()
 
         return {
             "detected_language": detected_language,
